@@ -1,16 +1,14 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 public class Player : MonoBehaviour
 {
     [Header("Configurações de Movimento")]
     public float velocidade = 5f;
-    public float velocidadeRotacao = 150f;
+    public float velocidadeRotacao = 720f;
 
-    [Header("Teclas de Controle")]
-    public KeyCode frente = KeyCode.W;
-    public KeyCode tras = KeyCode.S;
-    public KeyCode esquerda = KeyCode.A;
-    public KeyCode direita = KeyCode.D;
+    [Header("Escolher Jogador")]
+    public bool ehJogador1 = true; // Marca esta caixa no Robô 1, desmarca no Robô 2
 
     private CharacterController controller;
     private Animator animator;
@@ -23,37 +21,49 @@ public class Player : MonoBehaviour
 
     void Update()
     {
-        // 1. Leitura das Teclas de Movimento
-        float moverFrenteTras = 0f;
-        float girar = 0f;
+        if (Keyboard.current == null) return;
 
-        if (Input.GetKey(frente)) moverFrenteTras = 1f;
-        if (Input.GetKey(tras)) moverFrenteTras = -1f;
-        if (Input.GetKey(esquerda)) girar = -1f;
-        if (Input.GetKey(direita)) girar = 1f;
+        Vector2 inputMovimento = Vector2.zero;
 
-        // 2. Rotação do Robô
-        transform.Rotate(0, girar * velocidadeRotacao * Time.deltaTime, 0);
-
-        // 3. Movimento para Frente/Trás
-        Vector3 movimento = transform.forward * moverFrenteTras * velocidade;
-        
-        if (controller != null)
+        // Se for o Jogador 1, usa WASD. Se for o Jogador 2, usa as Setas.
+        if (ehJogador1)
         {
-            controller.SimpleMove(movimento);
+            if (Keyboard.current.wKey.isPressed) inputMovimento.y += 1;
+            if (Keyboard.current.sKey.isPressed) inputMovimento.y -= 1;
+            if (Keyboard.current.aKey.isPressed) inputMovimento.x -= 1;
+            if (Keyboard.current.dKey.isPressed) inputMovimento.x += 1;
         }
         else
         {
-            transform.Translate(movimento * Time.deltaTime, Space.World);
+            if (Keyboard.current.upArrowKey.isPressed) inputMovimento.y += 1;
+            if (Keyboard.current.downArrowKey.isPressed) inputMovimento.y -= 1;
+            if (Keyboard.current.leftArrowKey.isPressed) inputMovimento.x -= 1;
+            if (Keyboard.current.rightArrowKey.isPressed) inputMovimento.x += 1;
         }
 
-        // 4. Controle Seguro de Animação (Sem gerar erro na consola)
-        if (animator != null)
+        bool estaAndando = inputMovimento.sqrMagnitude > 0.01f;
+
+        // Movimentação
+        if (estaAndando)
         {
-            bool estaAndando = (moverFrenteTras != 0f || girar != 0f);
-            
-            // Verifica se o parâmetro 'IsWalking' realmente existe antes de usar
-            foreach (AnimatorControllerParameter param in animator.parameters)
+            Vector3 direcao = new Vector3(inputMovimento.x, 0f, inputMovimento.y);
+
+            if (controller != null)
+            {
+                controller.Move(direcao * velocidade * Time.deltaTime);
+            }
+            else
+            {
+                transform.Translate(direcao * velocidade * Time.deltaTime, Space.World);
+            }
+
+            Quaternion rotacaoAlvo = Quaternion.LookRotation(direcao, Vector3.up);
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, rotacaoAlvo, velocidadeRotacao * Time.deltaTime);
+        }
+
+        // Animação segura (só ativa se o parâmetro existir)
+        if (animator != null)
+        { foreach (AnimatorControllerParameter param in animator.parameters)
             {
                 if (param.name == "IsWalking")
                 {
